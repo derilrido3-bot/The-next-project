@@ -5,7 +5,18 @@ import android.content.SharedPreferences;
 import android.webkit.JavascriptInterface;
 
 public class FFBridge {
-    static { System.loadLibrary("ffcheat"); }
+    private static final boolean NATIVE_OK;
+
+    static {
+        boolean ok = false;
+        try {
+            System.loadLibrary("ffcheat");
+            ok = true;
+        } catch (Throwable t) {
+            ok = false;
+        }
+        NATIVE_OK = ok;
+    }
 
     private final SharedPreferences prefs;
     private final Context ctx;
@@ -21,9 +32,14 @@ public class FFBridge {
 
     private native void nativeInit(String prefsPath);
 
+    private void reload() {
+        if (!NATIVE_OK) return;
+        try { nativeInit(prefsPath()); } catch (Throwable t) {}
+    }
+
     private void put(String k, boolean v) {
         prefs.edit().putBoolean(k, v).apply();
-        nativeInit(prefsPath());
+        reload();
     }
     private void put(String k, int v) { prefs.edit().putInt(k, v).apply(); }
     private void put(String k, float v) { prefs.edit().putFloat(k, v).apply(); }
