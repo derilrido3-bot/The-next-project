@@ -1,0 +1,33 @@
+package com.zen.ffoverlay;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.webkit.JavascriptInterface;
+
+public class FFBridge {
+    private final SharedPreferences prefs;
+
+    public FFBridge(Context ctx) {
+        this.prefs = ctx.getSharedPreferences("ff_overlay", Context.MODE_PRIVATE);
+    }
+
+    private void put(String k, boolean v) { prefs.edit().putBoolean(k, v).apply(); }
+    private void put(String k, int v) { prefs.edit().putInt(k, v).apply(); }
+    private void put(String k, float v) { prefs.edit().putFloat(k, v).apply(); }
+    private void put(String k, String v) { prefs.edit().putString(k, v).apply(); }
+
+    @JavascriptInterface public void setAimbot(boolean v)   { put("aimbot", v); }
+    @JavascriptInterface public void setEsp(boolean v)      { put("esp", v); }
+    @JavascriptInterface public void setSpeed(boolean v)    { put("speed", v); }
+    @JavascriptInterface public void setFov(int v)          { put("fov", v); }
+    @JavascriptInterface public void setSmooth(float v)     { put("smooth", v); }
+    @JavascriptInterface public void setNoRecoil(boolean v) { put("norecoil", v); }
+    @JavascriptInterface public void setAimMode(String v)   { put("aimmode", v); }
+    @JavascriptInterface public void setAutoHead(boolean v) { put("autohead", v); }
+    @JavascriptInterface public void setMagic(boolean v)    { put("magic", v); }
+
+    @JavascriptInterface
+    public String getEntities() {
+        return "[]";
+    }
+}
