@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FF Menu</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: transparent;
+    pointer-events: none;          /* sentuhan lolos ke game */
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #overlay {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 1;
+  }
+  #panel {
+    position: fixed; left: 10px; top: 10px; z-index: 10;
+    background: #19191e; border-radius: 8px; padding: 8px;
+    font-family: -apple-system, Roboto, "Segoe UI", sans-serif;
+    color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    pointer-events: auto;          /* cuma panel yang bisa disentuh */
+    touch-action: none;
+  }
+  #panel.collapsed { width: 46px !important; height: 46px; padding: 0; }
+  #header { display: flex; align-items: center; justify-content: space-between; height: 26px; }
+  #title { font-size: 14px; font-weight: 700; padding-left: 4px; }
+  #collapseBtn {
+    width: 24px; height: 24px; border: none; border-radius: 6px;
+    background: #8c2828; color: #fff; font-size: 16px; font-weight: 700;
+    line-height: 1; cursor: pointer;
+  }
+  #grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; }
+  .btn {
+    background: #373741; color: #fff; border: none; border-radius: 4px;
+    padding: 9px 2px; font-size: 11px; text-align: center; cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:active { background: #4a4a58; }
+  #miniBtn {
+    display: none; width: 46px; height: 46px;
+    border: 1.5px solid #64ff64; border-radius: 8px;
+    background: #19191e; color: #64ff64; font-size: 26px; font-weight: 700;
+    cursor: pointer;
+  }
+  #panel.collapsed #header, #panel.collapsed #grid { display: none; }
+  #panel.collapsed #miniBtn { display: block; }
+</style>
+</head>
+<body>
+<canvas id="overlay"></canvas>
+
+<div id="panel">
+  <div id="header">
+    <span id="title">FF Menu</span>
+    <button id="collapseBtn">−</button>
+  </div>
+  <div id="grid"></div>
+  <button id="miniBtn">+</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const BRIDGE = window.FFBridge || window.GameBridge || window.AndroidBridge || window.Android || null;
+
+  function native(method, ...args) {
+    if (!BRIDGE) return false;
+    try {
+      if (typeof BRIDGE[method] === 'function') { BRIDGE[method](...args); return true; }
+      if (typeof BRIDGE.postMessage === 'function') { BRIDGE.postMessage(JSON.stringify({ method, args })); return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  const CFG = {
+    aimbot: false, esp: false, speed: false, norecoil: false,
+    autohead: false, magic: false,
+    fov: 150, smooth: 0.35, aimmode: 'Head', collapsed: false,
+  };
+
+  const AIM_MODES = ['Head', 'Chest', 'Neck'];
+  const FOV_CYCLE = [50, 100, 150, 250, 400];
+  const SMOOTH_CYCLE = [0.15, 0.25, 0.35, 0.5, 0.7, 1.0];
+
+  const BTNS = [
+    { id: 'aimbot', label: () => 'Aimbot: ' + (CFG.aimbot ? 'ON' : 'OFF'),
+      act: () => { CFG.aimbot = !CFG.aimbot; native('setAimbot', CFG.aimbot); } },
+    { id: 'esp', label: () => 'ESP: ' + (CFG.esp ? 'ON' : 'OFF'),
+      act: () => { CFG.esp = !CFG.esp; native('setEsp', CFG.esp); } },
+    { id: 'speed', label: () => 'Speed: ' + (CFG.speed ? 'ON' : 'OFF'),
+      act: () => { CFG.speed = !CFG.speed; native('setSpeed', CFG.speed); } },
+    { id: 'fov', label: () => 'FOV: ' + CFG.fov,
+      act: () => {
+        const i = FOV_CYCLE.indexOf(CFG.fov);
+        CFG.fov = FOV_CYCLE[(i + 1) % FOV_CYCLE.length];
+        native('setFov', CFG.fov);
+      } },
+    { id: 'smooth', label: () => 'Smooth: ' + CFG.smooth,
+      act: () => {
+        let i = SMOOTH_CYCLE.findIndex(v => Math.abs(v - CFG.smooth) < 0.001);
+        CFG.smooth = SMOOTH_CYCLE[(i + 1) % SMOOTH_CYCLE.length];
+        native('setSmooth', CFG.smooth);
+      } },
+    { id: 'norecoil', label: () => 'NoRecoil: ' + (CFG.norecoil ? 'ON' : 'OFF'),
+      act: () => { CFG.norecoil = !CFG.norecoil; native('setNoRecoil', CFG.norecoil); } },
+    { id: 'aimmode', label: () => 'Aim: ' + CFG.aimmode,
+      act: () => {
+        let i = AIM_MODES.indexOf(CFG.aimmode);
+        CFG.aimmode = AIM_MODES[(i + 1) % AIM_MODES.length];
+        native('setAimMode', CFG.aimmode);
+      } },
+    { id: 'autohead', label: () => 'AutoHead: ' + (CFG.autohead ? 'ON' : 'OFF'),
+      act: () => { CFG.autohead = !CFG.autohead; native('setAutoHead', CFG.autohead); } },
+    { id: 'magic', label: () => 'Magic: ' + (CFG.magic ? 'ON' : 'OFF'),
+      act: () => { CFG.magic = !CFG.magic; native('setMagic', CFG.magic); } },
+  ];
+
+  const grid = document.getElementById('grid');
+  const els = {};
+  BTNS.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'btn';
+    el.textContent = b.label();
+    el.addEventListener('click', () => { b.act(); sync(); });
+    grid.appendChild(el);
+    els[b.id] = { el, def: b };
+  });
+  function sync() { BTNS.forEach(b => { els[b.id].el.textContent = b.label(); }); }
+  sync();
+
+  const panel = document.getElementById('panel');
+  const collapseBtn = document.getElementById('collapseBtn');
+  const miniBtn = document.getElementById('miniBtn');
+
+  function fitWidth() {
+    const w = Math.min(Math.max(innerWidth * 0.55, 260), 380);
+    panel.style.width = w + 'px';
+  }
+  fitWidth();
+  window.addEventListener('resize', fitWidth);
+
+  function setCollapsed(v) {
+    CFG.collapsed = v;
+    panel.classList.toggle('collapsed', v);
+    if (!v) fitWidth();
+  }
+  collapseBtn.addEventListener('click', () => setCollapsed(true));
+  miniBtn.addEventListener('click', () => setCollapsed(false));
+
+  let dragging = false, dragStart = null, startLeft = 0, startTop = 0;
+  const header = document.getElementById('header');
+
+  function onDown(e) {
+    dragging = true;
+    const p = e.touches ? e.touches[0] : e;
+    dragStart = { x: p.clientX, y: p.clientY };
+    const r = panel.getBoundingClientRect();
+    startLeft = r.left; startTop = r.top;
+    e.preventDefault();
+  }
+  function onMove(e) {
+    if (!dragging) return;
+    const p = e.touches ? e.touches[0] : e;
+    const dx = p.clientX - dragStart.x, dy = p.clientY - dragStart.y;
+    panel.style.left = (startLeft + dx) + 'px';
+    panel.style.top = (startTop + dy) + 'px';
+    e.preventDefault();
+  }
+  function onUp() { dragging = false; }
+
+  header.addEventListener('pointerdown', onDown);
+  miniBtn.addEventListener('pointerdown', onDown);
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+
+  const canvas = document.getElementById('overlay');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function getEntities() {
+    if (BRIDGE && typeof BRIDGE.getEntities === 'function') {
+      try {
+        const r = BRIDGE.getEntities();
+        return typeof r === 'string' ? JSON.parse(r) : (r || []);
+      } catch (e) {}
+    }
+    return window.ffEntities || [];
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+
+    if (CFG.aimbot) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, CFG.fov, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (CFG.esp) {
+      const list = getEntities();
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        if (!e) continue;
+        const x = e.x || 0, y = e.y || 0, w = e.w || 0, h = e.h || 0;
+        ctx.strokeStyle = '#ff3c3c';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x, y, w, h);
+        if (typeof e.hp === 'number') {
+          const frac = Math.max(0, Math.min(1, e.hp));
+          ctx.fillStyle = frac > 0.5 ? '#3cff3c' : '#ff3c3c';
+          ctx.fillRect(x - 5, y + h * (1 - frac), 3, h * frac);
+        }
+        if (e.name) {
+          ctx.fillStyle = '#fff';
+          ctx.font = '11px sans-serif';
+          ctx.fillText(e.name, x, y - 5);
+        }
+      }
+    }
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  window.FFMenu = { CFG, setCollapsed, bridge: BRIDGE, native };
+})();
+</script>
+</body>
+</html>
